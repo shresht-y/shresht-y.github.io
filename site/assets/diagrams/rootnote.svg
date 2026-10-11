@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 380" role="img" aria-labelledby="rn-title rn-desc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">
+  <title id="rn-title">RootNote target architecture</title>
+  <desc id="rn-desc">FL Studio saves project files to the music drive. A headless Rust agent watches the drive, waits for each save to settle, and stores it as a snapshot in a content-addressed object store and SQLite catalog, attaching it to a branching version tree. A companion plugin on the master channel records playback for previews, and an on-demand desktop app shows the tree and session recap. Encrypted backup goes to the user's own cloud storage.</desc>
+  <defs>
+    <marker id="rn-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--muted, #6b6f76)"/>
+    </marker>
+    <style>
+      .box { fill: var(--surface, #fff); stroke: var(--border, #ccc); stroke-width: 1.5; }
+      .rust { fill: var(--accent-soft, #e6ecfb); stroke: var(--accent, #2e5bd8); }
+      .label { fill: var(--text, #1b1c1e); font-weight: 600; }
+      .sub { fill: var(--muted, #6b6f76); font-size: 11.5px; }
+      .flow { stroke: var(--muted, #6b6f76); stroke-width: 1.5; fill: none; marker-end: url(#rn-arrow); }
+      .zone { fill: none; stroke: var(--active, #9a5b00); stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .zone-label { fill: var(--active, #9a5b00); font-size: 11.5px; font-weight: 600; }
+      .edge { fill: var(--muted, #6b6f76); font-size: 11px; }
+    </style>
+  </defs>
+
+  <!-- DAW and plugin -->
+  <rect class="box" x="20" y="40" width="170" height="64" rx="8"/>
+  <text class="label" x="105" y="68" text-anchor="middle">FL Studio</text>
+  <text class="sub" x="105" y="86" text-anchor="middle">saves .flp + audio</text>
+
+  <rect class="zone" x="12" y="150" width="186" height="96" rx="12"/>
+  <text class="zone-label" x="26" y="168">Later phases</text>
+  <rect class="box" x="30" y="176" width="150" height="58" rx="8"/>
+  <text class="label" x="105" y="200" text-anchor="middle">RootNote Rec</text>
+  <text class="sub" x="105" y="218" text-anchor="middle">VST3 · records playback</text>
+  <path class="flow" d="M105 104 V172"/>
+  <text class="edge" x="112" y="140">master channel</text>
+
+  <!-- Music drive -->
+  <rect class="box" x="300" y="40" width="300" height="64" rx="8"/>
+  <text class="label" x="450" y="66" text-anchor="middle">Music drive</text>
+  <text class="sub" x="450" y="86" text-anchor="middle">Songs/ in stage folders · browsable in Explorer</text>
+  <path class="flow" d="M190 72 H296"/>
+  <text class="edge" x="214" y="64">every save</text>
+
+  <!-- Agent -->
+  <rect class="box rust" x="300" y="160" width="300" height="96" rx="8"/>
+  <text class="label" x="450" y="188" text-anchor="middle">RootNote Agent (Rust)</text>
+  <text class="sub" x="450" y="208" text-anchor="middle">headless · always on · tiny footprint</text>
+  <text class="sub" x="450" y="226" text-anchor="middle">watch → settle → snapshot → tree rules</text>
+  <text class="sub" x="450" y="243" text-anchor="middle">non-destructive restore</text>
+  <path class="flow" d="M420 104 V156"/>
+  <text class="edge" x="352" y="134">file events</text>
+  <path class="flow" d="M180 205 H296"/>
+  <text class="edge" x="208" y="197">captures</text>
+
+  <!-- History -->
+  <rect class="box rust" x="300" y="300" width="300" height="64" rx="8"/>
+  <text class="label" x="450" y="326" text-anchor="middle">.rootnote/ history</text>
+  <text class="sub" x="450" y="344" text-anchor="middle">BLAKE3 + zstd object store · SQLite catalog</text>
+  <path class="flow" d="M450 256 V296"/>
+  <path class="flow" d="M520 156 V108"/>
+  <text class="edge" x="528" y="134">restore</text>
+
+  <!-- App and backup -->
+  <rect class="zone" x="686" y="150" width="202" height="220" rx="12"/>
+  <text class="zone-label" x="700" y="168">Later phases</text>
+  <rect class="box" x="706" y="176" width="164" height="70" rx="8"/>
+  <text class="label" x="788" y="202" text-anchor="middle">RootNote App</text>
+  <text class="sub" x="788" y="220" text-anchor="middle">Tauri · opened on demand</text>
+  <text class="sub" x="788" y="236" text-anchor="middle">tree · A/B · session recap</text>
+  <path class="flow" d="M702 211 H604"/>
+  <text class="edge" x="620" y="203">local IPC</text>
+
+  <rect class="box" x="706" y="290" width="164" height="64" rx="8"/>
+  <text class="label" x="788" y="316" text-anchor="middle">Your own cloud</text>
+  <text class="sub" x="788" y="334" text-anchor="middle">encrypted on device</text>
+  <path class="flow" d="M600 332 H702"/>
+  <text class="edge" x="620" y="324">backup</text>
+</svg>

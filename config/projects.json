@@ -166,6 +166,68 @@
           "11": "Agents, skills and bounded automation"
         }
       }
+    },
+    {
+      "id": "rootnote",
+      "name": "RootNote",
+      "tagline": "A lightweight companion app for music producers that turns every save into a version in a branching, listenable version tree.",
+      "summary": "Producers keep years of work on one drive in a mess of \"beat 1 FINAL final.flp\" files, and the closest tool that fixed this, Splice Studio, shut down in 2023. RootNote runs next to the DAW (FL Studio on Windows first) and captures every save automatically as an immutable snapshot, with no extra clicks. Versions form a branching tree: going back to an old version and working from it starts an alternate path, and nothing is ever overwritten. Later phases add a companion plugin that records what the producer plays so every version has a preview to compare at the same bar; a desktop app with shelves and a session recap; and encrypted backup to the user's own cloud storage. It is built to stay invisible on modest computers where the DAW already uses most of the CPU and RAM. Phase 1, the headless capture core, is in progress.",
+      "stack": [
+        "Rust",
+        "SQLite",
+        "BLAKE3",
+        "zstd",
+        "Windows",
+        "Tauri (planned)",
+        "VST3 (planned)"
+      ],
+      "highlights": [
+        "Content-addressed object store: snapshots are BLAKE3-addressed, deduplicated and written atomically as standard zstd frames, so any object can be recovered with stock tools",
+        "Version tree rules (group, extend, split) are pure functions with exhaustive tests, so history is decided deterministically from save events",
+        "Non-destructive restore: refuses while the DAW has the project open, snapshots the live state first and applies the change in one locked transaction",
+        "SQLite catalog with versioned migrations, rebuildable from manifests stored in the object store",
+        "Save behavior of FL Studio was measured with a purpose-built probe tool before any capture code depended on it",
+        "Lightweight by design: one small headless agent is the only always-on process, and the UI only runs while open",
+        "Exact dependency and toolchain pins, forbidden unsafe code and strict lints; each choice is a recorded decision and each numbered task closes with validation evidence"
+      ],
+      "roadmap": [
+        { "id": "P1", "title": "Capture core: every save becomes a restorable version" },
+        { "id": "P2", "title": "RootNote Rec plugin and listenable previews" },
+        { "id": "P3", "title": "Desktop app: shelves, tree, A/B and session recap" },
+        { "id": "P4", "title": "Library intelligence: import an existing drive" },
+        { "id": "P5", "title": "Encrypted backup to your own cloud" },
+        { "id": "P6", "title": "Release readiness" }
+      ],
+      "diagram": "assets/diagrams/rootnote.svg",
+      "repos": [
+        {
+          "name": "RootNote",
+          "branches": "all",
+          "localPath": "../RootNote"
+        }
+      ],
+      "progress": {
+        "repo": "RootNote",
+        "branch": "auto",
+        "registry": "tasks/task-status.json",
+        "taskPattern": "^tasks/phase-(\\d+)/(\\d{3})_[^/]+\\.md$",
+        "phases": {
+          "1": "Capture Core",
+          "2": "RootNote Rec and previews",
+          "3": "Desktop app",
+          "4": "Library intelligence",
+          "5": "Backup and security",
+          "6": "Release readiness"
+        },
+        "milestoneForPhase": {
+          "1": "P1",
+          "2": "P2",
+          "3": "P3",
+          "4": "P4",
+          "5": "P5",
+          "6": "P6"
+        }
+      }
     }
   ]
 }

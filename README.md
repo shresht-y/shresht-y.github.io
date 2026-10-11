@@ -1,7 +1,7 @@
 # Portfolio
 
 Personal portfolio served by GitHub Pages at `https://shresht-y.github.io`. Project pages
-show **live progress** pulled from private repositories (NetKnight, PAIOS) without
+show **live progress** pulled from private repositories (NetKnight, PAIOS, RootNote) without
 publishing their source code.
 
 ## How it works
@@ -53,7 +53,7 @@ Open http://127.0.0.1:4173/.
 
 1. **Create the repository** `shresht-y/shresht-y.github.io` (public), push this folder to `main`.
 2. **Create a read-only token**: GitHub → Settings → Developer settings → Fine-grained tokens.
-   - Repository access: *Only select repositories* → NetKnight, PAIOS, PAIOS-Front-End.
+   - Repository access: *Only select repositories* → NetKnight, PAIOS, PAIOS-Front-End, RootNote.
    - Permissions: **Contents: Read-only**, **Actions: Read-only** (for CI status); Metadata is implied.
    - Set an expiry and a calendar reminder; when it expires the site stops updating (it keeps the last version).
 3. **Store it**: this repo → Settings → Secrets and variables → Actions → New secret

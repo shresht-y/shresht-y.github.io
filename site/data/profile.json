@@ -2,7 +2,7 @@
   "name": "Shreshta Yadav",
   "role": "Software Engineer · backend systems, security and local-first AI",
   "location": "Atlanta, GA",
-  "bio": "I'm a software engineer at AT&T, where I build TypeScript and NestJS services and helped move a legacy Express monolith to microservices. I studied Computer Science at Georgia Tech and was a teaching assistant for Computer Systems & Networks. Outside work I'm building NetKnight and Engawa: local-first systems in Rust, Python and TypeScript designed around safety, verification and privacy.",
+  "bio": "I'm a software engineer at AT&T, where I build TypeScript and NestJS services and helped move a legacy Express monolith to microservices. I studied Computer Science at Georgia Tech and was a teaching assistant for Computer Systems & Networks. Outside work I'm building NetKnight, Engawa and RootNote: local-first systems in Rust, Python and TypeScript designed around safety, verification and privacy.",
   "availability": "Software Engineer at AT&T · Georgia Tech B.S. Computer Science, 2025 · Atlanta, GA",
   "links": [
     { "label": "GitHub", "url": "https://github.com/shresht-y" },
@@ -80,6 +80,6 @@
     { "group": "Systems", "items": ["Microservices", "REST API design", "Distributed systems", "Protocol Buffers", "Docker"] },
     { "group": "Practice", "items": ["CI/CD with GitHub Actions", "Supply-chain security", "Architecture Decision Records", "Cross-language contract testing", "Structured logging"] }
   ],
-  "codeAccessNote": "NetKnight and Engawa are private while in active development. Source access is available to recruiters and interviewers on request.",
+  "codeAccessNote": "NetKnight, Engawa and RootNote are private while in active development. Source access is available to recruiters and interviewers on request.",
   "codeAccessUrl": "mailto:shreshtyadav245@gmail.com?subject=Code%20access%20request"
 }

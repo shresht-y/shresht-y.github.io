@@ -1,5 +1,5 @@
 # Optional: copy to .github/workflows/notify-portfolio.yml in a project repository
-# (NetKnight, PAIOS, PAIOS-Front-End) so every push rebuilds the portfolio within about a minute.
+# (NetKnight, PAIOS, PAIOS-Front-End, RootNote) so every push rebuilds the portfolio within about a minute.
 # Needs a repository secret PORTFOLIO_DISPATCH_TOKEN: a fine-grained token scoped to ONLY the
 # shresht-y.github.io repository with "Contents: read and write" (required by repository_dispatch).
 # It sends no code or data — just the event name.
