@@ -206,18 +206,22 @@
         },
         {
           "id": "P3",
-          "title": "Desktop app: shelves, tree, A/B and session recap"
+          "title": "Desktop app: shelves, tree, compare and session recap"
         },
         {
           "id": "P4",
-          "title": "Library intelligence: import an existing drive"
+          "title": "The Grove: one tree grown from every song's history"
         },
         {
           "id": "P5",
-          "title": "Encrypted backup to your own cloud"
+          "title": "Library intelligence: import an existing drive"
         },
         {
           "id": "P6",
+          "title": "Encrypted backup to your own cloud"
+        },
+        {
+          "id": "P7",
           "title": "Release readiness"
         }
       ],
@@ -235,12 +239,13 @@
         "registry": "tasks/task-status.json",
         "taskPattern": "^tasks/phase-(\\d+)/(\\d{3})_[^/]+\\.md$",
         "phases": {
-          "1": "Capture Core",
+          "1": "Capture core",
           "2": "RootNote Rec and previews",
           "3": "Desktop app",
-          "4": "Library intelligence",
-          "5": "Backup and security",
-          "6": "Release readiness"
+          "4": "The Grove",
+          "5": "Library intelligence",
+          "6": "Backup and security",
+          "7": "Release readiness"
         },
         "milestoneForPhase": {
           "1": "P1",
@@ -248,7 +253,15 @@
           "3": "P3",
           "4": "P4",
           "5": "P5",
-          "6": "P6"
+          "6": "P6",
+          "7": "P7"
+        },
+        "sequential": true,
+        "taskCommits": "^Task\\s+0*(\\d+):",
+        "issues": {
+          "label": "task",
+          "titlePattern": "^Task\\s+0*(\\d+):\\s*(.+)$",
+          "milestonePattern": "^Phase\\s+(\\d+)\\s*(?:[—–-]\\s*(.+))?$"
         }
       }
     },

@@ -87,6 +87,25 @@ class GitHubSource {
     return (await this.api(`${this.base}/languages`)) ?? {};
   }
 
+  // Optional: needs "Issues: read" on the token for private repositories. Only the number,
+  // title, open/closed state and milestone title of each issue are kept.
+  async issues(label) {
+    try {
+      const out = [];
+      for (let page = 1; ; page++) {
+        const batch = await this.api(`${this.base}/issues?labels=${encodeURIComponent(label)}&state=all&per_page=100&page=${page}`);
+        if (!batch) return null;
+        for (const i of batch) {
+          if (!i.pull_request) out.push({ number: i.number, title: i.title, state: i.state, milestone: i.milestone?.title ?? null });
+        }
+        if (batch.length < 100) return out;
+      }
+    } catch (err) {
+      console.warn(`warning: issues unavailable for ${this.base} (${err.message})`);
+      return null;
+    }
+  }
+
   // Optional: needs "Actions: read" on the token; without it the site simply omits CI status.
   async ci() {
     const runs = await this.api(`${this.base}/actions/runs?per_page=1&exclude_pull_requests=true`).catch(() => null);
@@ -104,8 +123,25 @@ const EXTENSIONS = {
 const GENERATED = /(^|\/)(generated|node_modules|dist|target|vendor)\/|_pb2(_grpc)?\.pyi?$|_pb\.ts$/;
 
 class LocalSource {
-  constructor(path) {
+  constructor(path, slug) {
     this.path = resolve(ROOT, path);
+    this.slug = slug;
+  }
+
+  // Issues need the network: read through the GitHub CLI when it is installed and signed in.
+  async issues(label) {
+    try {
+      const raw = execFileSync('gh', ['issue', 'list', '--repo', this.slug, '--label', label, '--state', 'all',
+        '--limit', '1000', '--json', 'number,title,state,milestone'], {
+        encoding: 'utf8', maxBuffer: 16 << 20, stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      return JSON.parse(raw).map((i) => ({
+        number: i.number, title: i.title, state: i.state.toLowerCase(), milestone: i.milestone?.title ?? null,
+      }));
+    } catch {
+      console.warn(`warning: issues unavailable for ${this.slug} (is gh installed and signed in?)`);
+      return null;
+    }
   }
 
   git(args) {
@@ -180,7 +216,7 @@ class LocalSource {
 }
 
 function makeSource(repo) {
-  return LOCAL ? new LocalSource(repo.localPath) : new GitHubSource(CONFIG.owner, repo.name);
+  return LOCAL ? new LocalSource(repo.localPath, `${CONFIG.owner}/${repo.name}`) : new GitHubSource(CONFIG.owner, repo.name);
 }
 
 // ---------------------------------------------------------------- sanitizing
@@ -248,6 +284,9 @@ const excluder = (patterns) => {
 // "auto": among all non-excluded branches, read the task registry that shows the most
 // progress (completed_through, then the newest commit). Registries only move forward on
 // the active phase branch, so this follows you onto new phase branches without config edits.
+// With "taskCommits" (a regex capturing the task number from a commit subject, e.g.
+// "^Task 0*(\\d+):"), a branch also counts the highest task its history has a commit for, so a
+// branch whose registry was retired can still win.
 async function pickProgressRef(source, cfg) {
   if (cfg.branch !== 'auto') return { ref: await source.resolve(cfg.branch), branch: cfg.branch };
   const excluded = excluder(cfg.branchExclude);
@@ -255,13 +294,47 @@ async function pickProgressRef(source, cfg) {
   for (const b of await source.branches()) {
     if (excluded(b.name)) continue;
     const text = await source.read(b.sha, cfg.registry);
-    if (!text) continue;
     let done = -1;
-    try { done = JSON.parse(text).completed_through ?? -1; } catch { continue; }
+    if (text) {
+      try { done = JSON.parse(text).completed_through ?? -1; } catch { if (!cfg.taskCommits) continue; }
+    } else if (!cfg.taskCommits) {
+      continue;
+    }
+    if (cfg.taskCommits) done = Math.max(done, ...committedTasks(await source.commits(b.sha, CONFIG.maxCommitsPerBranch), cfg));
+    if (done < 0) continue;
     const better = !best || done > best.done || (done === best.done && Date.parse(b.date) > Date.parse(best.date));
     if (better) best = { ref: b.sha, branch: b.name, done, date: b.date };
   }
   return best ?? { ref: null, branch: null };
+}
+
+function committedTasks(commits, cfg) {
+  const re = new RegExp(cfg.taskCommits);
+  const out = new Set();
+  for (const c of commits) {
+    const m = re.exec(c.subject);
+    if (m) out.add(Number(m[1]));
+  }
+  return out;
+}
+
+// "issues": { label, titlePattern, milestonePattern } reads task issues from a project board.
+// titlePattern captures (task number) and (title); milestonePattern captures (phase) and (name).
+// A closed issue is a complete task; the lowest open one is up next.
+async function issueTasks(source, cfg) {
+  if (!cfg.issues) return null;
+  const list = await source.issues(cfg.issues.label);
+  if (!list) return null;
+  const titleRe = new RegExp(cfg.issues.titlePattern);
+  const milestoneRe = new RegExp(cfg.issues.milestonePattern);
+  const out = [];
+  for (const i of list) {
+    const t = titleRe.exec(i.title);
+    const m = milestoneRe.exec(i.milestone ?? '');
+    if (!t || !m) continue;
+    out.push({ number: Number(t[1]), title: clean(t[2]), phase: Number(m[1]), phaseName: m[2] ? clean(m[2]) : null, closed: i.state === 'closed' });
+  }
+  return out;
 }
 
 async function collectProgress(source, cfg, commits) {
@@ -289,6 +362,7 @@ async function collectProgress(source, cfg, commits) {
     }
   }
 
+  const committed = cfg.taskCommits ? committedTasks(await source.commits(ref, CONFIG.maxCommitsPerBranch), cfg) : new Set();
   const taskRe = new RegExp(cfg.taskPattern);
   const tasks = [];
   for (const f of files) {
@@ -302,12 +376,40 @@ async function collectProgress(source, cfg, commits) {
       const named = /^>?[ \t]*Phase:[ \t]*\d+[ \t]*[—–-][ \t]*([^\n]+)$/m.exec(text);
       if (named) phaseNames[phase] = clean(named[1]);
     }
-    const status = taskStatus(number, registry);
-    const mention = new RegExp(`\\bTask\\s+0*${number}\\b`, 'i');
-    const touched = status === 'complete' ? commits.find((c) => mention.test(c.subject)) : null;
-    tasks.push({ number, phase, title: parseTitle(text, number), status, date: touched?.date ?? null });
+    const status = committed.has(number) ? 'complete' : taskStatus(number, registry);
+    tasks.push({ number, phase, title: parseTitle(text, number), status });
+  }
+
+  // Board issues add tasks written after the move to issues, and settle open/closed for the rest.
+  const issues = await issueTasks(source, cfg);
+  if (issues) {
+    console.log(`  ${issues.length} task issues`);
+    for (const i of issues) {
+      phaseNumbers.add(i.phase);
+      if (!phaseNames[i.phase] && i.phaseName) phaseNames[i.phase] = i.phaseName;
+      const status = i.closed || committed.has(i.number) ? 'complete' : 'planned';
+      const known = tasks.find((t) => t.number === i.number);
+      if (known) Object.assign(known, { title: i.title, status: known.status === 'complete' ? 'complete' : status });
+      else tasks.push({ number: i.number, phase: i.phase, title: i.title, status });
+    }
+  }
+  // "sequential": tasks finish strictly in order, so every task below the highest complete one
+  // is complete even when its commit subject doesn't follow the "Task NN:" convention.
+  if (cfg.sequential) {
+    const top = Math.max(-1, ...tasks.filter((t) => t.status === 'complete').map((t) => t.number));
+    for (const t of tasks) if (t.number < top) t.status = 'complete';
+  }
+  if (issues) {
+    if (!tasks.some((t) => t.status === 'in_progress' || t.status === 'next')) {
+      const first = tasks.filter((t) => t.status !== 'complete').sort((a, b) => a.number - b.number)[0];
+      if (first) first.status = 'next';
+    }
   }
   tasks.sort((a, b) => a.number - b.number);
+  for (const t of tasks) {
+    const mention = new RegExp(`\\bTask\\s+0*${t.number}\\b`, 'i');
+    t.date = t.status === 'complete' ? (commits.find((c) => mention.test(c.subject))?.date ?? null) : null;
+  }
 
   const phases = [...phaseNumbers].sort((a, b) => a - b).map((n) => {
     const own = tasks.filter((t) => t.phase === n);
@@ -319,6 +421,12 @@ async function collectProgress(source, cfg, commits) {
       tasks: own.map(({ phase, ...t }) => t),
     };
   });
+  // Without a registry or board, finished task files don't prove a phase is over (its later
+  // tasks may not be written yet): the last phase with progress stays in progress.
+  if (!registry && !issues) {
+    const last = [...phases].reverse().find((p) => p.status !== 'planned');
+    if (last?.status === 'complete') last.status = 'active';
+  }
 
   let decisions = [];
   if (cfg.decisionPattern) {

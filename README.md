@@ -54,7 +54,8 @@ Open http://127.0.0.1:4173/.
 1. **Create the repository** `shresht-y/shresht-y.github.io` (public), push this folder to `main`.
 2. **Create a read-only token**: GitHub → Settings → Developer settings → Fine-grained tokens.
    - Repository access: *Only select repositories* → NetKnight, PAIOS, PAIOS-Front-End, RootNote.
-   - Permissions: **Contents: Read-only**, **Actions: Read-only** (for CI status); Metadata is implied.
+   - Permissions: **Contents: Read-only**, **Actions: Read-only** (for CI status), **Issues: Read-only** (for
+     RootNote's task board); Metadata is implied.
    - Set an expiry and a calendar reminder; when it expires the site stops updating (it keeps the last version).
 3. **Store it**: this repo → Settings → Secrets and variables → Actions → New secret
    `PORTFOLIO_READ_TOKEN`.
@@ -86,6 +87,17 @@ Each push then costs a few seconds of that repository's Actions minutes.
   Starting a new phase branch needs no config change.
 - **Commits**: `"branches": "all"` reads every branch except `branchExclude`; `label` sets the
   repository name shown on the site.
+- **Repos that moved tasks to a board** (RootNote), all opt-in under `progress`:
+  - `taskCommits`: a regex capturing the task number from commit subjects (`^Task\s+0*(\d+):`).
+    A task with such a commit is complete, and branches without a registry can win "auto" by the
+    highest task they have a commit for.
+  - `issues`: `{ label, titlePattern, milestonePattern }`. Task issues add tasks written after the
+    move (closed = complete, lowest open = up next) and their milestone gives the phase. Only issue
+    numbers, titles, open/closed state and milestone titles are read. Needs **Issues: Read-only**
+    on the token; without it (or without `gh` in `--local` mode) the collector warns and falls back
+    to task files and commits.
+  - `sequential`: tasks finish strictly in order, so every task below the highest complete one is
+    complete.
 
 ## Adding a project
 
