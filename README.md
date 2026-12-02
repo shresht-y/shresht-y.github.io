@@ -91,7 +91,10 @@ Each push then costs a few seconds of that repository's Actions minutes.
 
 Add an entry to `config/projects.json`. `progress` is optional; without it a project still
 gets commits, activity and languages. `taskPattern` must capture `(phase)` and `(task number)`.
-Add the repository to the read token's repository list.
+Add the repository to the read token's repository list (public repositories need no change:
+the token reads them anyway). For an open-source project, `links` and `sourceNote` show a GitHub
+link in place of the code-access notice, and `status` describes progress when there is no task
+registry.
 
 ## Notes
 

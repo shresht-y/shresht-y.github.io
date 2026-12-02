@@ -1,32 +1,73 @@
 {
   "name": "Shreshta Yadav",
-  "role": "Software Engineer · backend systems, security and local-first AI",
+  "role": "Software Engineer · AI agents, MCP and full-stack systems",
   "location": "Atlanta, GA",
-  "bio": "I'm a software engineer at AT&T, where I build TypeScript and NestJS services and helped move a legacy Express monolith to microservices. I studied Computer Science at Georgia Tech and was a teaching assistant for Computer Systems & Networks. Outside work I'm building NetKnight, Engawa and RootNote: local-first systems in Rust, Python and TypeScript designed around safety, verification and privacy.",
+  "bio": "I'm a software engineer at AT&T on Finance's Unified Knowledge Store, the source of truth for finance metrics that LangGraph AI agents query in natural language; I built its MCP server, Databricks Genie routing and Databricks ingestion. Before that I built NestJS services and workflow features for field technicians. I studied Computer Science at Georgia Tech (2025). Outside work I build RootNote, Engawa and NetKnight, and the open-source Praetorium and Wire Legion, tools for fleets of coding agents.",
   "availability": "Software Engineer at AT&T · Georgia Tech B.S. Computer Science, 2025 · Atlanta, GA",
   "links": [
-    { "label": "GitHub", "url": "https://github.com/shresht-y" },
-    { "label": "LinkedIn", "url": "https://www.linkedin.com/in/shreshta-yadav/" },
-    { "label": "Email", "url": "mailto:shreshtyadav245@gmail.com" }
+    {
+      "label": "GitHub",
+      "url": "https://github.com/shresht-y"
+    },
+    {
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/in/shreshta-yadav/"
+    },
+    {
+      "label": "Email",
+      "url": "mailto:shreshtyadav245@gmail.com"
+    }
   ],
   "experience": [
     {
-      "title": "Software Engineer",
+      "title": "Software Engineer, Finance Unified Knowledge Store",
       "org": "AT&T",
-      "dates": "July 2025 – Present",
-      "stack": ["TypeScript", "Node.js", "NestJS", "Angular"],
+      "dates": "July 2026 – Present",
+      "stack": [
+        "Python",
+        "FastAPI",
+        "LangGraph",
+        "MCP",
+        "Azure OpenAI",
+        "Databricks",
+        "Snowflake",
+        "Azure"
+      ],
       "points": [
-        "Migrated backend functionality from a legacy Express.js monolith to NestJS microservices, enabling independent service deployment.",
-        "Designed RESTful APIs and modular service layers with dependency injection; introduced structured logging and standardized error handling.",
-        "Built workflow improvements that reduced technician delays, contributing about $130,000 in realized cost savings in 2025.",
-        "Co-architected a React Native (Expo) proof-of-concept mobile admin portal and owned its navigation infrastructure."
+        "Core engineer (1 of 4 devs) on AT&T Finance's single source of truth for metrics, unifying semantic models from 7 formats (Power BI, dbt, Snowflake, Databricks) into a knowledge graph that LangGraph AI agents query in natural language.",
+        "Built an MCP server that provides semantic context for Finance data, with a router that sends legacy requests to existing APIs and agent requests to MCP.",
+        "Integrated Databricks Genie into the agent orchestrator, routing questions across 14 Genie agents by the Unity Catalog tables each covers, and caching per-user permission checks so users are never sent to agents they cannot query.",
+        "Built end-to-end Databricks ingestion (user-authorized connections, Unity Catalog browsing, a table-to-semantic-model builder) for schemas of 340+ views.",
+        "Replaced legacy authorization with Snowflake-backed role-based access control (parameterized queries, fail-closed role lookups); moved credentials to Azure Key Vault.",
+        "Shipped Power BI DAX autocomplete, validation and DAX-to-SQL translation; authored 3 GitHub Copilot agent skills; backup release owner within 4 months."
+      ]
+    },
+    {
+      "title": "Software Engineer, ATLAS Modernization",
+      "org": "AT&T",
+      "dates": "July 2025 – July 2026",
+      "stack": [
+        "TypeScript",
+        "Node.js",
+        "NestJS",
+        "Angular",
+        "Expo"
+      ],
+      "points": [
+        "Migrated backend functionality from a legacy Express.js monolith to NestJS microservices, with dependency-injected REST APIs, structured logging and standardized error handling.",
+        "Built workflow features for field technicians, demoing them to head technicians and debugging directly with technicians; contributed about $130K in realized 2025 savings.",
+        "Co-architected an Expo proof-of-concept mobile Admin Portal; owned navigation, including deep-link back-navigation."
       ]
     },
     {
       "title": "Software Engineering Intern",
       "org": "AT&T",
       "dates": "June 2024 – August 2024",
-      "stack": ["React", "TypeScript", "Backstage"],
+      "stack": [
+        "React",
+        "TypeScript",
+        "Backstage"
+      ],
       "points": [
         "Built custom React and TypeScript plugins in Spotify Backstage to standardize internal developer tooling across teams.",
         "Implemented a design-system-driven redesign of the internal developer portal.",
@@ -37,7 +78,10 @@
       "title": "Teaching Assistant, Computer Systems & Networks",
       "org": "Georgia Institute of Technology",
       "dates": "May 2023 – August 2024",
-      "stack": ["C", "Python"],
+      "stack": [
+        "C",
+        "Python"
+      ],
       "points": [
         "Led weekly labs on memory hierarchy, processor architecture, concurrency, caching and networking.",
         "Authored assignments and exam material on systems programming, low-level debugging and performance."
@@ -54,32 +98,73 @@
   ],
   "otherProjects": [
     {
-      "name": "AI Lyrics-to-Art Generator",
-      "summary": "Full-stack web app that generates album artwork from song lyrics with Stable Diffusion and Hugging Face models, using asynchronous request handling for long-running generation.",
-      "stack": ["React", "Python", "Stable Diffusion"]
-    },
-    {
-      "name": "HackGT 8 · Carpool Coordination Platform",
-      "summary": "Hackathon web platform for coordinating student carpools to events; advanced to round 2 and presented to judges.",
-      "stack": ["React", "Python"],
-      "links": [{ "label": "GitHub", "url": "https://github.com/shresht-y/HackGT8" }]
-    },
-    {
       "name": "VGDev · StarFall and Paravoid",
       "summary": "Gameplay systems in C# for student-built games, developed with designers and artists in an iterative pipeline.",
-      "stack": ["C#"],
+      "stack": [
+        "C#"
+      ],
       "links": [
-        { "label": "StarFall", "url": "https://github.com/shresht-y/starfall" },
-        { "label": "Paravoid", "url": "https://github.com/shresht-y/PARAVOID" }
+        {
+          "label": "StarFall",
+          "url": "https://github.com/shresht-y/starfall"
+        },
+        {
+          "label": "Paravoid",
+          "url": "https://github.com/shresht-y/PARAVOID"
+        }
       ]
     }
   ],
   "skills": [
-    { "group": "Languages", "items": ["TypeScript", "JavaScript", "Python", "Rust", "C", "C#"] },
-    { "group": "Frameworks", "items": ["Node.js", "NestJS", "React", "React Native", "Angular", "Expo"] },
-    { "group": "Systems", "items": ["Microservices", "REST API design", "Distributed systems", "Protocol Buffers", "Docker"] },
-    { "group": "Practice", "items": ["CI/CD with GitHub Actions", "Supply-chain security", "Architecture Decision Records", "Cross-language contract testing", "Structured logging"] }
+    {
+      "group": "Languages",
+      "items": [
+        "Python",
+        "TypeScript",
+        "JavaScript",
+        "SQL",
+        "Rust",
+        "C"
+      ]
+    },
+    {
+      "group": "AI",
+      "items": [
+        "LangGraph",
+        "LangChain",
+        "Azure OpenAI",
+        "Databricks Genie",
+        "MCP",
+        "Multi-agent orchestration"
+      ]
+    },
+    {
+      "group": "Frameworks",
+      "items": [
+        "FastAPI",
+        "Pydantic",
+        "React",
+        "Next.js",
+        "Node.js",
+        "NestJS",
+        "Angular",
+        "React Native/Expo",
+        "Tauri"
+      ]
+    },
+    {
+      "group": "Data & cloud",
+      "items": [
+        "Azure",
+        "Databricks",
+        "Snowflake",
+        "PostgreSQL",
+        "SQLite",
+        "Docker",
+        "GitHub Actions"
+      ]
+    }
   ],
-  "codeAccessNote": "NetKnight, Engawa and RootNote are private while in active development. Source access is available to recruiters and interviewers on request.",
+  "codeAccessNote": "Engawa, NetKnight and RootNote are private while in development; source is available to interviewers on request. Praetorium and Wire Legion are open source.",
   "codeAccessUrl": "mailto:shreshtyadav245@gmail.com?subject=Code%20access%20request"
 }

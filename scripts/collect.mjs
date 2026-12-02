@@ -437,6 +437,11 @@ async function collectProject(project) {
     highlights: project.highlights ?? [],
     roadmap: project.roadmap ?? [],
     diagram: project.diagram ?? null,
+    // Open-source projects: public links and a note shown instead of the code-access notice.
+    links: project.links ?? [],
+    sourceNote: project.sourceNote ?? null,
+    // Shown under Progress when a project has no task registry.
+    status: project.status ?? null,
     repoCount: project.repos.length,
     stats: {
       commits: commits.length,

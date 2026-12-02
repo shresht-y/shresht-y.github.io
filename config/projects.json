@@ -171,32 +171,55 @@
       "id": "rootnote",
       "name": "RootNote",
       "tagline": "A lightweight companion app for music producers that turns every save into a version in a branching, listenable version tree.",
-      "summary": "Producers keep years of work on one drive in a mess of \"beat 1 FINAL final.flp\" files, and the closest tool that fixed this, Splice Studio, shut down in 2023. RootNote runs next to the DAW (FL Studio on Windows first) and captures every save automatically as an immutable snapshot, with no extra clicks. Versions form a branching tree: going back to an old version and working from it starts an alternate path, and nothing is ever overwritten. Later phases add a companion plugin that records what the producer plays so every version has a preview to compare at the same bar; a desktop app with shelves and a session recap; and encrypted backup to the user's own cloud storage. It is built to stay invisible on modest computers where the DAW already uses most of the CPU and RAM. Phase 1, the headless capture core, is in progress.",
+      "summary": "Producers keep years of work on one drive in a mess of \"beat 1 FINAL final.flp\" files, and the closest tool that fixed this, Splice Studio, shut down in 2023. RootNote runs next to the DAW (FL Studio on Windows first) and captures every save automatically as an immutable snapshot, with no extra clicks. Versions form a branching tree: going back to an old version and working from it starts an alternate path, and nothing is ever overwritten. RootNote Rec, its own VST3 plugin on FL's master channel, records what the producer plays with its bar and beat timeline, so every version gets an audio preview. A Tauri desktop app shows songs on shelves and each song's version tree, plays and compares versions at the same bar, restores a version or opens it as a copy, and recaps each session. It is built to stay invisible on modest computers where the DAW already uses most of the CPU and RAM. The capture core (Phase 1) and the Rec plugin with previews (Phase 2) are complete; the desktop app (Phase 3) is in progress.",
       "stack": [
         "Rust",
         "SQLite",
         "BLAKE3",
         "zstd",
-        "Windows",
-        "Tauri (planned)",
-        "VST3 (planned)"
+        "VST3",
+        "Opus",
+        "Tauri",
+        "Svelte",
+        "TypeScript",
+        "Windows"
       ],
       "highlights": [
         "Content-addressed object store: snapshots are BLAKE3-addressed, deduplicated and written atomically as standard zstd frames, so any object can be recovered with stock tools",
         "Version tree rules (group, extend, split) are pure functions with exhaustive tests, so history is decided deterministically from save events",
         "Non-destructive restore: refuses while the DAW has the project open, snapshots the live state first and applies the change in one locked transaction",
+        "RootNote Rec, a VST3 plugin written directly on the vst3 crate: bit-identical passthrough, a ring-buffer capture with a writer thread off the audio thread, and a timeline map (tempo, time signature, transport) sent to the agent over a named pipe",
+        "Previews are encoded to Opus, loudness-measured and given waveform peaks on a deferred-work queue that runs only while the DAW is idle, closed or not playing",
+        "Tauri 2 and Svelte 5 desktop app: shelves, a subway-map version tree, bar-aligned compare with loudness matching, session recap, onboarding with in-app help, and a Lite mode for low-end machines",
         "SQLite catalog with versioned migrations, rebuildable from manifests stored in the object store",
         "Save behavior of FL Studio was measured with a purpose-built probe tool before any capture code depended on it",
-        "Lightweight by design: one small headless agent is the only always-on process, and the UI only runs while open",
         "Exact dependency and toolchain pins, forbidden unsafe code and strict lints; each choice is a recorded decision and each numbered task closes with validation evidence"
       ],
       "roadmap": [
-        { "id": "P1", "title": "Capture core: every save becomes a restorable version" },
-        { "id": "P2", "title": "RootNote Rec plugin and listenable previews" },
-        { "id": "P3", "title": "Desktop app: shelves, tree, A/B and session recap" },
-        { "id": "P4", "title": "Library intelligence: import an existing drive" },
-        { "id": "P5", "title": "Encrypted backup to your own cloud" },
-        { "id": "P6", "title": "Release readiness" }
+        {
+          "id": "P1",
+          "title": "Capture core: every save becomes a restorable version"
+        },
+        {
+          "id": "P2",
+          "title": "RootNote Rec plugin and listenable previews"
+        },
+        {
+          "id": "P3",
+          "title": "Desktop app: shelves, tree, A/B and session recap"
+        },
+        {
+          "id": "P4",
+          "title": "Library intelligence: import an existing drive"
+        },
+        {
+          "id": "P5",
+          "title": "Encrypted backup to your own cloud"
+        },
+        {
+          "id": "P6",
+          "title": "Release readiness"
+        }
       ],
       "diagram": "assets/diagrams/rootnote.svg",
       "repos": [
@@ -228,6 +251,82 @@
           "6": "P6"
         }
       }
+    },
+    {
+      "id": "praetorium",
+      "name": "Praetorium",
+      "tagline": "An open-source knowledge hub for agent fleets: cheap, safe search and writes over a shared markdown vault, built to be served to agents over MCP.",
+      "summary": "When several AI coding agents share one knowledge base, they waste tokens reading whole notes and overwrite each other's edits. Praetorium sits on an Obsidian-compatible markdown vault and gives agents ranked search that returns the smallest useful piece (a bullet or a section) with its token cost, tiered reads, and writes that are checked against the vault's schema and never clobber each other. Plain markdown stays the source of truth, so Obsidian keeps working on the same folder. Status: early. The prae CLI works on the vault files directly, and on the phase-2-engine branch it can also talk to the praetoriumd engine over HTTP, with write leases, fair wait queues and a file watcher. Remote MCP, git sync and a UI for watching agents work come next.",
+      "stack": [
+        "Python",
+        "SQLite",
+        "HTTP API",
+        "MCP (next)",
+        "pytest",
+        "uv"
+      ],
+      "highlights": [
+        "Search returns ranked bullets or sections with their token cost, so an agent reads only what it needs",
+        "Writes are validated against the vault schema and guarded by content hashes, write leases and fair wait queues, so concurrent agents never overwrite each other",
+        "One command set in two modes: direct on the vault files, or as a client of the praetoriumd engine over HTTP; with the engine down, reads fall back to the files and writes fail rather than going around it",
+        "A persistent SQLite index with Obsidian link resolution and a full query grammar; renames rewrite every link to a note",
+        "Version history records which agent changed a note, and how",
+        "The engine listens only on loopback and private-network addresses and picks up edits made in Obsidian"
+      ],
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/shresht-y/praetorium"
+        }
+      ],
+      "sourceNote": "Open source under the MIT license.",
+      "status": "Early: the CLI works on the vault files directly, and the HTTP engine is on the phase-2-engine branch. Remote MCP, git sync and the UI come next.",
+      "repos": [
+        {
+          "name": "praetorium",
+          "branches": "all",
+          "localPath": "../praetorium",
+          "label": "Praetorium"
+        }
+      ]
+    },
+    {
+      "id": "wire-legion",
+      "name": "Wire Legion",
+      "tagline": "An open-source, pre-alpha fleet of Claude Code loop agents: deterministic loops that build, test and verify work from a task spec, with guardrails on every agent.",
+      "summary": "Wire Legion runs AI coding agents in loops on real repositories. A foreman reads GitHub Issues and writes a task spec; a legionnaire runs a loop on it (build, test, verify, plan, research, vault or retro), each iteration a fresh Claude Code process that carries state only through a progress file and git. Control flow lives in code, not in the model: the legion driver owns iterations, timeouts, token budgets and a circuit breaker, and a task is done only when the driver re-runs the spec's checks itself. A retro loop proposes small, evidence-backed changes to the agents' playbooks as a pull request for a human to approve. Status: pre-alpha, a personal tool I dogfood on my own projects. The loop driver, guardrails, loop templates, live status view and repository onboarding work and are tested; the foreman automation, board sync and dashboard are being built.",
+      "stack": [
+        "Python",
+        "Claude Code",
+        "GitHub CLI",
+        "GitHub Actions",
+        "pytest",
+        "uv"
+      ],
+      "highlights": [
+        "The model does one iteration at a time; iterations, timeouts, budgets and a circuit breaker (no progress, repeated error, token budget) are deterministic Python",
+        "\"Done\" means the driver agrees: it re-runs the spec's checks and verifies acceptance claims, and tests written by the test loop are protected from the build loop",
+        "Guardrails travel with every agent: a per-task Claude Code settings file with deny rules and hooks, plus a CI guard workflow that fails agent PRs touching protected paths until a human approves",
+        "Self-improvement by delta: learned rules carry ids and helped/misled counts, and the retro loop may only add, edit or retire rules, never rewrite a playbook",
+        "legion onboard reads any GitHub repository and drafts its checks, protected paths, labels and guard workflow, showing the plan before changing anything",
+        "legion status shows each running loop, its iteration, token use against budget and the Claude plan's usage limits, sized to read on a phone over SSH"
+      ],
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/shresht-y/wire-legion"
+        }
+      ],
+      "sourceNote": "Open source under the MIT license.",
+      "status": "Pre-alpha, dogfooded on my own projects: the loop driver, guardrails, loop templates, status view and onboarding work and are tested. The foreman automation, board sync and dashboard are being built.",
+      "repos": [
+        {
+          "name": "wire-legion",
+          "branches": "all",
+          "localPath": "../wire-legion",
+          "label": "Wire Legion"
+        }
+      ]
     }
   ]
 }

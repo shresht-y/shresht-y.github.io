@@ -138,10 +138,15 @@ function projectCard(p) {
     h('p', {}, p.tagline),
     progressBars(p.progress),
     cur && h('p', { class: 'small' }, chip(cur.status), ' ', `Task ${cur.number}: ${cur.title}`),
+    !p.progress && p.status && h('p', { class: 'small muted' }, p.status),
     sparkline(p.activity),
     h('ul', { class: 'tags', 'aria-label': 'Stack' }, p.stack.map((s) => h('li', {}, s))),
-    h('a', { class: 'more', href }, `Explore ${p.name} →`));
+    h('p', { class: 'card-links' }, h('a', { class: 'more', href }, `Explore ${p.name} →`),
+      publicLinks(p).map((l) => [' · ', h('a', { class: 'more', href: l.url, ...extLink(l.url) }, `${l.label} ↗`)])));
 }
+
+const extLink = (url) => (url.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {});
+const publicLinks = (p) => (p.links ?? []).filter((l) => safeUrl(l.url));
 
 // Optional "links": [{ label, url }]. With one link the title points to it; any links also
 // get their own row so projects that cover several repositories can list each one.
@@ -242,8 +247,11 @@ async function renderProject(profile, site) {
     h('p', { class: 'lede' }, p.tagline),
     h('p', {}, p.summary),
     h('ul', { class: 'tags' }, p.stack.map((s) => h('li', {}, s))),
-    h('p', { class: 'notice' }, profile.codeAccessNote ?? '', ' ',
-      safeUrl(profile.codeAccessUrl) ? h('a', { href: profile.codeAccessUrl }, 'Request access') : null));
+    p.sourceNote
+      ? h('p', { class: 'notice' }, p.sourceNote, publicLinks(p).map((l) =>
+        [' ', h('a', { href: l.url, ...extLink(l.url) }, `View on ${l.label} ↗`)]))
+      : h('p', { class: 'notice' }, profile.codeAccessNote ?? '', ' ',
+        safeUrl(profile.codeAccessUrl) ? h('a', { href: profile.codeAccessUrl }, 'Request access') : null));
 
   const ciState = p.ci?.conclusion === 'success' ? 'success' : p.ci?.conclusion ? 'failure' : null;
   const stats = h('div', { class: 'stats' },
@@ -255,7 +263,7 @@ async function renderProject(profile, site) {
     ciState && h('div', { class: 'stat' }, h('b', {}, chip(ciState)), h('span', {}, `CI · ${ago(p.ci.date)}`)));
 
   const parts = [head, stats, h('div', { class: 'two-col' },
-    h('div', {}, h('h2', {}, 'Progress'), progressBars(g),
+    h('div', {}, h('h2', {}, 'Progress'), progressBars(g), !g && p.status && h('p', {}, p.status),
       g?.current && h('p', {}, chip(g.current.status), ' ', h('b', {}, `Task ${g.current.number}: `), g.current.title)),
     h('div', {}, h('h2', {}, 'Activity'), sparkline(p.activity)))];
 
