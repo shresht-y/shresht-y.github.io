@@ -330,7 +330,7 @@
     {
       "id": "wire-legion",
       "name": "Wire Legion",
-      "tagline": "An open-source, pre-alpha fleet of Claude Code loop agents: deterministic loops that build, test and verify work from a task spec, with guardrails on every agent.",
+      "tagline": "An open-source, pre-alpha fleet of AI coding agents in loops, built to mix different agents (Claude Code supported first): deterministic loops that build, test and verify work from a task spec, with guardrails on every agent.",
       "summary": "Wire Legion runs AI coding agents in loops on real repositories. A foreman reads GitHub Issues and writes a task spec; a legionnaire runs a loop on it (build, test, verify, plan, research, vault or retro), each iteration a fresh Claude Code process that carries state only through a progress file and git. Control flow lives in code, not in the model: the legion driver owns iterations, timeouts, token budgets and a circuit breaker, and a task is done only when the driver re-runs the spec's checks itself. A retro loop proposes small, evidence-backed changes to the agents' playbooks as a pull request for a human to approve. Status: pre-alpha, a personal tool I dogfood on my own projects. The loop driver, guardrails, loop templates, live status view and repository onboarding work and are tested; the foreman automation, board sync and dashboard are being built.",
       "stack": [
         "Python",
