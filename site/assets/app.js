@@ -61,16 +61,60 @@ function bar(done, total, label, detail, hint, quiet = false) {
     }, h('span', { style: `width:${pct}%` })));
 }
 
-// Two bars: tasks done in the phase being worked on now, and overall phases complete.
-function progressBars(g) {
-  if (!g?.phasesKnown) return null;
-  const ph = g.currentPhase;
-  return h('div', { class: 'progress-group' },
-    ph?.tasksKnown ? bar(ph.tasksComplete, ph.tasksKnown, `Phase ${ph.number} · ${ph.name}`,
-      `${ph.tasksComplete} / ${ph.tasksKnown} tasks`, 'Tasks complete in the phase being worked on now') : null,
-    bar(g.phasesComplete, g.phasesKnown, 'Overall',
-      `${g.phasesComplete} / ${g.phasesKnown} phases`, 'Phases complete across the whole roadmap', true));
+// The phase being worked on, as tasks done out of tasks written so far. A phase with no tasks
+// written yet gets an empty bar that says so rather than disappearing.
+function phaseBar(ph) {
+  if (!ph) return null;
+  const label = `Phase ${ph.number} · ${ph.name}`;
+  if (ph.tasksKnown) {
+    return bar(ph.tasksComplete, ph.tasksKnown, label, `${ph.tasksComplete} / ${ph.tasksKnown} tasks`,
+      'Tasks complete in the phase being worked on now, out of the tasks written for it so far');
+  }
+  return h('div', { class: 'progress', title: 'This phase has started but its tasks are not written yet' },
+    h('div', { class: 'progress-label' }, h('span', {}, label), h('span', {}, 'tasks not written yet')),
+    h('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 1, 'aria-valuenow': 0,
+      'aria-label': `${label}: tasks not written yet` }));
 }
+
+// Where the project is in its whole plan: one segment per phase or milestone. Finished ones are
+// full, the current one fills by its own task count and later ones are empty. There is no single
+// percentage, because phases differ in size and later ones are not broken into tasks yet.
+function roadmapTrack(track) {
+  if (!track?.length) return null;
+  const n = track.length;
+  const done = track.filter((s) => s.status === 'complete').length;
+  const at = track.findIndex((s) => s.current);
+  const now = track[at];
+  const detail = done === n ? `all ${n} phases done`
+    : now ? `phase ${at + 1} of ${n} · ${done} done`
+      : `${done} of ${n} phases done`;
+  const segText = (s) => `${s.id} · ${s.title}: ${STATUS_LABEL[s.status] ?? s.status}${s.tasksKnown ? ` (${s.tasksComplete}/${s.tasksKnown} tasks)` : ''}`;
+  return h('div', { class: 'progress quiet', title: 'Each segment is one phase of the plan. The current one fills as its tasks are completed.' },
+    h('div', { class: 'progress-label' }, h('span', {}, 'Roadmap'), h('span', {}, detail)),
+    h('div', { class: 'track', role: 'img', 'aria-label': `Roadmap: ${n} phases, ${detail}. ${track.map(segText).join('; ')}` },
+      track.map((s) => {
+        const pct = s.status === 'complete' ? 100 : s.tasksKnown ? Math.round((s.tasksComplete / s.tasksKnown) * 100) : 0;
+        return h('span', { class: `seg ${s.status}${s.current ? ' current' : ''}`, title: segText(s) },
+          h('span', { style: `width:${pct}%` }));
+      })));
+}
+
+function progressBars(g) {
+  if (!g) return null;
+  return h('div', { class: 'progress-group' }, phaseBar(g.currentPhase), roadmapTrack(g.track));
+}
+
+const VISIBILITY = {
+  public: ['Public', 'The source code is public on GitHub'],
+  private: ['Private', 'The source code is private; progress on this page is read from it automatically'],
+  mixed: ['Partly public', 'Some of this project\'s repositories are public'],
+};
+function visibilityTag(p) {
+  const v = VISIBILITY[p.visibility];
+  return v ? h('span', { class: `vis ${p.visibility}`, title: v[1] }, v[0]) : null;
+}
+
+const taskNum = (n) => (typeof n === 'number' ? String(n).padStart(3, '0') : String(n));
 
 // One series of weekly commit counts: single hue, bars rounded at the top, a native
 // tooltip on each bar, and the total stated in text beside it.
@@ -132,9 +176,9 @@ function projectCard(p) {
   const cur = p.progress?.current;
   return h('article', { class: 'card' },
     h('div', {},
-      h('h3', {}, h('a', { href }, p.name)),
+      h('h3', { class: 'title-row' }, h('a', { href }, p.name), visibilityTag(p)),
       h('p', { class: 'muted small' },
-        `Last active ${ago(p.stats.lastCommit)} · ${p.stats.commits}${p.stats.commitsCapped ? '+' : ''} commits since ${fmtDate(p.stats.firstCommit)}`)),
+        `Last active ${ago(p.stats.lastActivity ?? p.stats.lastCommit)} · ${p.stats.commits}${p.stats.commitsCapped ? '+' : ''} commits since ${fmtDate(p.stats.firstCommit)}`)),
     h('p', {}, p.tagline),
     progressBars(p.progress),
     cur && h('p', { class: 'small' }, chip(cur.status), ' ', `Task ${cur.number}: ${cur.title}`),
@@ -243,7 +287,7 @@ async function renderProject(profile, site) {
 
   const head = h('div', { class: 'project-head' },
     h('p', { class: 'eyebrow' }, 'Project'),
-    h('h1', {}, p.name),
+    h('h1', { class: 'title-row' }, p.name, visibilityTag(p)),
     h('p', { class: 'lede' }, p.tagline),
     h('p', {}, p.summary),
     h('ul', { class: 'tags' }, p.stack.map((s) => h('li', {}, s))),
@@ -258,7 +302,7 @@ async function renderProject(profile, site) {
     g?.currentPhase?.tasksKnown && stat(`${g.currentPhase.tasksComplete}/${g.currentPhase.tasksKnown}`,
       `Phase ${g.currentPhase.number} tasks done`),
     stat(`${p.stats.commits}${p.stats.commitsCapped ? '+' : ''}`, 'commits'),
-    stat(ago(p.stats.lastCommit), 'last commit'),
+    stat(ago(p.stats.lastActivity ?? p.stats.lastCommit), 'last active'),
     stat(fmtDate(p.stats.firstCommit), 'started'),
     ciState && h('div', { class: 'stat' }, h('b', {}, chip(ciState)), h('span', {}, `CI · ${ago(p.ci.date)}`)));
 
@@ -281,17 +325,20 @@ async function renderProject(profile, site) {
   }
   if (g?.phases.length) {
     parts.push(section('Phases and tasks',
-      h('p', { class: 'muted' }, 'Generated from the project\'s task registry on every update.'),
+      h('p', { class: 'muted' }, (g.source ?? []).includes('issues')
+        ? `Generated on every update from the project's ${(g.source ?? []).length > 1 ? 'task registry and ' : ''}task issues on GitHub.`
+        : 'Generated from the project\'s task registry on every update.'),
       h('div', { class: 'phases' }, g.phases.map((ph) => {
         const done = ph.tasks.filter((t) => t.status === 'complete').length;
+        const empty = ph.status === 'complete' ? 'Finished before its tasks were tracked here.' : 'Task breakdown not written yet.';
         return h('details', { class: 'phase', open: ph.status === 'active' },
           h('summary', {}, h('b', {}, `Phase ${ph.number}`), h('span', {}, ph.name),
-            h('span', { class: 'count' }, ph.tasks.length ? `${done}/${ph.tasks.length}` : 'scoping'), chip(ph.status)),
+            h('span', { class: 'count' }, ph.tasks.length ? `${done}/${ph.tasks.length}` : ph.status === 'complete' ? '' : 'scoping'), chip(ph.status)),
           ph.tasks.length ? h('ol', { class: 'tasks' }, ph.tasks.map((t) =>
             h('li', { class: g.current?.number === t.number ? 'current' : null },
-              h('span', { class: 'num' }, String(t.number).padStart(3, '0')),
+              h('span', { class: 'num' }, taskNum(t.number)),
               h('span', {}, t.title, t.date ? h('span', { class: 'muted small' }, ` · ${fmtDate(t.date)}`) : null),
-              chip(t.status)))) : h('p', { class: 'tasks muted small' }, 'Task breakdown not written yet.'));
+              chip(t.status)))) : h('p', { class: 'tasks muted small' }, empty));
       }))));
   }
   if (g?.statusTable.length) {

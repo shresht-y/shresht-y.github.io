@@ -261,7 +261,10 @@
         "issues": {
           "label": "task",
           "titlePattern": "^Task\\s+0*(\\d+):\\s*(.+)$",
-          "milestonePattern": "^Phase\\s+(\\d+)\\s*(?:[—–-]\\s*(.+))?$"
+          "milestonePattern": "^Phase\\s+(\\d+)\\s*(?:[—–-]\\s*(.+))?$",
+          "activeLabels": [
+            "legion:in-progress"
+          ]
         }
       }
     },
@@ -301,7 +304,28 @@
           "localPath": "../praetorium",
           "label": "Praetorium"
         }
-      ]
+      ],
+      "progress": {
+        "repo": "praetorium",
+        "phases": {
+          "1": "Contract",
+          "2": "Engine",
+          "3": "Hub UI: watch mode",
+          "4": "Fleet screens",
+          "5": "Editor"
+        },
+        "completedPhases": [
+          1
+        ],
+        "issues": {
+          "label": "task",
+          "titlePattern": "^Task\\s+0*(\\w+):\\s*(.+)$",
+          "milestonePattern": "^Phase\\s+(\\d+)\\s*(?:[—–-]\\s*(.+))?$",
+          "activeLabels": [
+            "legion:in-progress"
+          ]
+        }
+      }
     },
     {
       "id": "wire-legion",
@@ -339,7 +363,30 @@
           "localPath": "../wire-legion",
           "label": "Wire Legion"
         }
-      ]
+      ],
+      "progress": {
+        "repo": "wire-legion",
+        "phases": {
+          "0": "Hosts",
+          "1": "Repositories and onboarding",
+          "2": "CLI MVP and pilot",
+          "3": "Automation and self-improvement",
+          "4": "Widen",
+          "5": "Release decision"
+        },
+        "completedPhases": [
+          0,
+          1
+        ],
+        "issues": {
+          "label": "task",
+          "titlePattern": "^Task\\s+0*(\\w+):\\s*(.+)$",
+          "milestonePattern": "^Phase\\s+(\\d+)\\s*(?:[—–-]\\s*(.+))?$",
+          "activeLabels": [
+            "legion:in-progress"
+          ]
+        }
+      }
     }
   ]
 }

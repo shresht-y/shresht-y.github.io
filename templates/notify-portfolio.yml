@@ -1,5 +1,6 @@
 # Optional: copy to .github/workflows/notify-portfolio.yml in a project repository
-# (NetKnight, PAIOS, PAIOS-Front-End, RootNote) so every push rebuilds the portfolio within about a minute.
+# (NetKnight, PAIOS, PAIOS-Front-End, RootNote, praetorium, wire-legion) so every push, and every
+# change to a task issue, rebuilds the portfolio within about a minute.
 # Needs a repository secret PORTFOLIO_DISPATCH_TOKEN: a fine-grained token scoped to ONLY the
 # shresht-y.github.io repository with "Contents: read and write" (required by repository_dispatch).
 # It sends no code or data — just the event name.
@@ -7,11 +8,19 @@ name: Notify portfolio
 
 on:
   push:
+  # Task progress lives in issues: closing, reopening or moving one changes the site.
+  issues:
+    types: [opened, edited, closed, reopened, deleted, labeled, unlabeled, milestoned, demilestoned]
 
 permissions: {}
 
 jobs:
   notify:
+    # Only issues that are (or just stopped being) tasks; a push always notifies.
+    if: >-
+      github.event_name != 'issues'
+      || contains(github.event.issue.labels.*.name, 'task')
+      || github.event.label.name == 'task'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

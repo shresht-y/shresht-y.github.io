@@ -137,7 +137,7 @@ main > section:last-child { border-bottom: 0; }
 
 /* Progress bar: one quantity, so one hue. The label always carries the value in text. */
 .progress { display: grid; gap: 6px; }
-.progress-label { display: flex; justify-content: space-between; font-size: 0.875rem; color: var(--text-2); }
+.progress-label { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; font-size: 0.875rem; color: var(--text-2); }
 .bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
 
@@ -230,5 +230,22 @@ th { color: var(--muted); font-weight: 600; font-size: 0.82rem; text-transform: 
 
 .progress-group { display: grid; gap: 12px; }
 .progress.quiet .progress-label { color: var(--muted); font-size: 0.8rem; }
-.progress.quiet .bar { height: 5px; }
-.progress.quiet .bar > span { background: color-mix(in srgb, var(--accent) 55%, var(--surface-2)); }
+
+/* Roadmap track: one segment per phase. Finished phases are full in a softer tint, the current
+   one fills in the accent by its task count and is outlined, later ones are empty. */
+.track { display: flex; gap: 3px; height: 6px; }
+.track .seg { flex: 1 1 0; border-radius: 999px; background: var(--border); overflow: hidden; }
+.track .seg > span { display: block; height: 100%; }
+.track .seg.complete > span { background: color-mix(in srgb, var(--accent) 55%, var(--surface-2)); }
+.track .seg.current { box-shadow: 0 0 0 1px var(--accent); }
+.track .seg.current > span { background: var(--accent); }
+
+/* Public/private tag beside a project's name */
+.title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.vis {
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; line-height: 1.5;
+  padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap;
+  color: var(--muted); background: var(--surface-2);
+}
+.vis.public, .vis.mixed { color: var(--good); background: var(--good-soft); border-color: transparent; }
+h1 .vis { font-size: 0.8rem; letter-spacing: 0.02em; align-self: center; }

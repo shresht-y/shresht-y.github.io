@@ -16,7 +16,8 @@ The Action runs once a day (09:00 UTC), on manual dispatch, on pushes here and (
 instantly when a project repository pings it.
 
 **What leaves a private repository** — only this allowlist, enforced in `scripts/collect.mjs`:
-task numbers, titles and statuses from `tasks/task-status.json` and task headings; phase names;
+task numbers, titles and statuses from `tasks/task-status.json`, task headings and `task` issues
+(open/closed, milestone, labels); repository visibility and last push time; phase names;
 ADR titles and statuses; the `STATUS.md` capability table (NetKnight); commit dates, short SHAs
 and subject lines; language byte totals; latest CI conclusion. No file contents, diffs or
 commit bodies. Commit subjects matching `commitFilter.exclude` in `config/projects.json`
@@ -65,7 +66,8 @@ Open http://127.0.0.1:4173/.
 
 ### Optional: instant updates on push
 
-For each project repository:
+For each project repository (this also rebuilds when a `task` issue is opened, closed, edited,
+relabelled or moved to another milestone):
 
 1. Create a second fine-grained token scoped to **only** `shresht-y.github.io` with
    **Contents: Read and write** (required to send `repository_dispatch`).
@@ -76,26 +78,42 @@ Each push then costs a few seconds of that repository's Actions minutes.
 
 ## How progress is calculated
 
-- **Tasks** are the numbered task files matched by `taskPattern` (e.g. `tasks/phase-1/012-*.md`).
-  Status comes from the repo's `tasks/task-status.json`: a per-task `status` if listed, otherwise
-  `completed_through` / `next_task`.
-- **Phase bar**: tasks done in the phase being worked on (the current task's phase).
-- **Overall bar**: tasks done out of all task files written so far. Later phases get task files
-  only when they start, so this total grows; the label also shows phases done out of phases known.
+- **Tasks** come from GitHub task issues (the standard from now on), from numbered task files in
+  the repository, or both:
+  - **Issues** (`progress.issues`): issues with the `task` label, titled `Task <id>: <title>`
+    (`Task 031`, `Task 2f`), each in a milestone named `Phase <n> — <name>`. Closed = complete;
+    open with a label in `activeLabels` (e.g. `legion:in-progress`) = in progress; otherwise the
+    lowest open task is up next. Only issue numbers, titles, open/closed state, milestone titles,
+    label names and update times are read.
+  - **Task files** (`registry` + `taskPattern`, e.g. `tasks/phase-1/012-*.md`): status from the
+    repo's `tasks/task-status.json` (a per-task `status`, otherwise `completed_through` / `next_task`).
+- **Phases**: `progress.phases` lists the whole plan (number → name), so later phases appear before
+  they have tasks. `completedPhases` marks phases finished before the project tracked tasks this way.
+- **Phase bar**: tasks done out of tasks written so far in the phase being worked on. A phase that
+  has started with no tasks written yet shows an empty bar saying so.
+- **Roadmap track** (replaces the old "Overall" bar): one segment per phase, or per roadmap
+  milestone when `milestoneForPhase` maps phases onto `roadmap`. Finished phases are full, the
+  current one fills by its own task count, later ones are empty. It deliberately has no single
+  percentage: phases differ in size and later ones aren't broken into tasks yet, so a percentage
+  would claim precision the plan doesn't have.
+- **Order**: projects are sorted by last activity — the newest of the latest commit on any
+  branch, the last push, and the last change to a task issue.
+- **Public/Private tag**: read from the repositories' visibility (`mixed` → "Partly public");
+  `visibility` on a project overrides it.
 - **Which branch**: with `"branch": "auto"`, every branch (minus `branchExclude`) is checked and
   the registry showing the most progress wins (highest `completed_through`, then newest commit).
   Starting a new phase branch needs no config change.
 - **Commits**: `"branches": "all"` reads every branch except `branchExclude`; `label` sets the
   repository name shown on the site.
-- **Repos that moved tasks to a board** (RootNote), all opt-in under `progress`:
+- **Board-only projects** (Praetorium, Wire Legion) need just `repo`, `phases`, `completedPhases`
+  and `issues` under `progress`; no `registry` or `taskPattern`.
+- **Repos that moved from task files to a board** (RootNote), all opt-in under `progress`:
   - `taskCommits`: a regex capturing the task number from commit subjects (`^Task\s+0*(\d+):`).
     A task with such a commit is complete, and branches without a registry can win "auto" by the
     highest task they have a commit for.
-  - `issues`: `{ label, titlePattern, milestonePattern }`. Task issues add tasks written after the
-    move (closed = complete, lowest open = up next) and their milestone gives the phase. Only issue
-    numbers, titles, open/closed state and milestone titles are read. Needs **Issues: Read-only**
-    on the token; without it (or without `gh` in `--local` mode) the collector warns and falls back
-    to task files and commits.
+  - `issues` as above: task issues add tasks written after the move and settle open/closed for
+    the rest. Private repositories need **Issues: Read-only** on the token; without it (or without
+    `gh` in `--local` mode) the collector warns and falls back to task files and commits.
   - `sequential`: tasks finish strictly in order, so every task below the highest complete one is
     complete.
 

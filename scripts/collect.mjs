@@ -87,8 +87,14 @@ class GitHubSource {
     return (await this.api(`${this.base}/languages`)) ?? {};
   }
 
+  // Visibility and the time of the last push to any branch. Needs only "Metadata: read".
+  async meta() {
+    const r = await this.api(this.base).catch(() => null);
+    return r ? { private: r.private, pushedAt: r.pushed_at ?? null } : null;
+  }
+
   // Optional: needs "Issues: read" on the token for private repositories. Only the number,
-  // title, open/closed state and milestone title of each issue are kept.
+  // title, open/closed state, milestone title, label names and update time of each issue are kept.
   async issues(label) {
     try {
       const out = [];
@@ -96,7 +102,12 @@ class GitHubSource {
         const batch = await this.api(`${this.base}/issues?labels=${encodeURIComponent(label)}&state=all&per_page=100&page=${page}`);
         if (!batch) return null;
         for (const i of batch) {
-          if (!i.pull_request) out.push({ number: i.number, title: i.title, state: i.state, milestone: i.milestone?.title ?? null });
+          if (!i.pull_request) {
+            out.push({
+              number: i.number, title: i.title, state: i.state, milestone: i.milestone?.title ?? null,
+              labels: (i.labels ?? []).map((l) => l.name), updated: i.updated_at,
+            });
+          }
         }
         if (batch.length < 100) return out;
       }
@@ -128,15 +139,29 @@ class LocalSource {
     this.slug = slug;
   }
 
+  gh(args) {
+    return JSON.parse(execFileSync('gh', args, {
+      encoding: 'utf8', maxBuffer: 16 << 20, stdio: ['ignore', 'pipe', 'ignore'],
+    }));
+  }
+
+  // Visibility and last push need the network too; without gh they are simply left out.
+  async meta() {
+    try {
+      const r = this.gh(['repo', 'view', this.slug, '--json', 'isPrivate,pushedAt']);
+      return { private: r.isPrivate, pushedAt: r.pushedAt ?? null };
+    } catch {
+      return null;
+    }
+  }
+
   // Issues need the network: read through the GitHub CLI when it is installed and signed in.
   async issues(label) {
     try {
-      const raw = execFileSync('gh', ['issue', 'list', '--repo', this.slug, '--label', label, '--state', 'all',
-        '--limit', '1000', '--json', 'number,title,state,milestone'], {
-        encoding: 'utf8', maxBuffer: 16 << 20, stdio: ['ignore', 'pipe', 'ignore'],
-      });
-      return JSON.parse(raw).map((i) => ({
+      return this.gh(['issue', 'list', '--repo', this.slug, '--label', label, '--state', 'all',
+        '--limit', '1000', '--json', 'number,title,state,milestone,labels,updatedAt']).map((i) => ({
         number: i.number, title: i.title, state: i.state.toLowerCase(), milestone: i.milestone?.title ?? null,
+        labels: (i.labels ?? []).map((l) => l.name), updated: i.updatedAt,
       }));
     } catch {
       console.warn(`warning: issues unavailable for ${this.slug} (is gh installed and signed in?)`);
@@ -318,38 +343,56 @@ function committedTasks(commits, cfg) {
   return out;
 }
 
-// "issues": { label, titlePattern, milestonePattern } reads task issues from a project board.
-// titlePattern captures (task number) and (title); milestonePattern captures (phase) and (name).
-// A closed issue is a complete task; the lowest open one is up next.
+// Task ids are numbers ("Task 031") or a phase and a letter ("Task 2f"); order them naturally.
+const taskId = (s) => (/^\d+$/.test(s) ? Number(s) : s);
+const byTask = (a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true });
+
+// "issues": { label, titlePattern, milestonePattern, activeLabels } reads task issues from a
+// project board. titlePattern captures (task id) and (title); milestonePattern captures (phase)
+// and (name). A closed issue is a complete task; an open one carrying any of activeLabels is in
+// progress; otherwise the lowest open one is up next.
 async function issueTasks(source, cfg) {
   if (!cfg.issues) return null;
   const list = await source.issues(cfg.issues.label);
   if (!list) return null;
   const titleRe = new RegExp(cfg.issues.titlePattern);
   const milestoneRe = new RegExp(cfg.issues.milestonePattern);
-  const out = [];
+  const active = new Set(cfg.issues.activeLabels ?? []);
+  const tasks = [];
   for (const i of list) {
     const t = titleRe.exec(i.title);
     const m = milestoneRe.exec(i.milestone ?? '');
     if (!t || !m) continue;
-    out.push({ number: Number(t[1]), title: clean(t[2]), phase: Number(m[1]), phaseName: m[2] ? clean(m[2]) : null, closed: i.state === 'closed' });
+    tasks.push({
+      number: taskId(t[1]), title: clean(t[2]), phase: Number(m[1]), phaseName: m[2] ? clean(m[2]) : null,
+      closed: i.state === 'closed', active: (i.labels ?? []).some((l) => active.has(l)),
+    });
   }
-  return out;
+  const updated = list.map((i) => i.updated).filter(Boolean).sort().at(-1) ?? null;
+  return { tasks, updated };
 }
 
-async function collectProgress(source, cfg, commits) {
-  const { ref, branch } = await pickProgressRef(source, cfg);
-  if (!ref) {
-    console.warn(`warning: no branch with ${cfg.registry} found`);
-    return null;
+// Progress comes from task files and a registry in the repository (registry/taskPattern), from
+// task issues on a board (issues), or both. Phases listed in cfg.phases are the whole plan, so
+// later phases show even before they have tasks; completedPhases marks phases finished before
+// the project started tracking tasks this way.
+async function collectProgress(source, cfg, commits, roadmap) {
+  let ref = null;
+  if (cfg.registry || cfg.taskPattern) {
+    const picked = await pickProgressRef(source, cfg);
+    ref = picked.ref;
+    if (ref) console.log(`  progress from ${picked.branch}`);
+    else console.warn(`warning: no branch with ${cfg.registry ?? 'task files'} found`);
   }
-  console.log(`  progress from ${branch}`);
-  const files = await source.files(ref);
-  const registryText = await source.read(ref, cfg.registry);
+  const board = await issueTasks(source, cfg);
+  const issues = board?.tasks ?? null;
+  if (!ref && !issues && !cfg.phases) return null;
+  const files = ref ? await source.files(ref) : [];
+  const registryText = ref && cfg.registry ? await source.read(ref, cfg.registry) : null;
   const registry = registryText ? JSON.parse(registryText) : null;
 
   const phaseNames = { ...(cfg.phases ?? {}) };
-  const phaseNumbers = new Set();
+  const phaseNumbers = new Set([...Object.keys(phaseNames), ...(cfg.completedPhases ?? [])].map(Number));
   if (cfg.phaseReadmePattern) {
     const re = new RegExp(cfg.phaseReadmePattern);
     for (const f of files) {
@@ -362,10 +405,12 @@ async function collectProgress(source, cfg, commits) {
     }
   }
 
-  const committed = cfg.taskCommits ? committedTasks(await source.commits(ref, CONFIG.maxCommitsPerBranch), cfg) : new Set();
-  const taskRe = new RegExp(cfg.taskPattern);
+  const committed = cfg.taskCommits
+    ? committedTasks(ref ? await source.commits(ref, CONFIG.maxCommitsPerBranch) : commits, cfg)
+    : new Set();
+  const taskRe = cfg.taskPattern ? new RegExp(cfg.taskPattern) : null;
   const tasks = [];
-  for (const f of files) {
+  for (const f of taskRe ? files : []) {
     const m = taskRe.exec(f);
     if (!m) continue;
     const phase = Number(m[1]);
@@ -381,13 +426,12 @@ async function collectProgress(source, cfg, commits) {
   }
 
   // Board issues add tasks written after the move to issues, and settle open/closed for the rest.
-  const issues = await issueTasks(source, cfg);
   if (issues) {
     console.log(`  ${issues.length} task issues`);
     for (const i of issues) {
       phaseNumbers.add(i.phase);
       if (!phaseNames[i.phase] && i.phaseName) phaseNames[i.phase] = i.phaseName;
-      const status = i.closed || committed.has(i.number) ? 'complete' : 'planned';
+      const status = i.closed || committed.has(i.number) ? 'complete' : i.active ? 'in_progress' : 'planned';
       const known = tasks.find((t) => t.number === i.number);
       if (known) Object.assign(known, { title: i.title, status: known.status === 'complete' ? 'complete' : status });
       else tasks.push({ number: i.number, phase: i.phase, title: i.title, status });
@@ -396,28 +440,29 @@ async function collectProgress(source, cfg, commits) {
   // "sequential": tasks finish strictly in order, so every task below the highest complete one
   // is complete even when its commit subject doesn't follow the "Task NN:" convention.
   if (cfg.sequential) {
-    const top = Math.max(-1, ...tasks.filter((t) => t.status === 'complete').map((t) => t.number));
-    for (const t of tasks) if (t.number < top) t.status = 'complete';
+    const top = Math.max(-1, ...tasks.filter((t) => t.status === 'complete' && typeof t.number === 'number').map((t) => t.number));
+    for (const t of tasks) if (typeof t.number === 'number' && t.number < top) t.status = 'complete';
   }
   if (issues) {
     if (!tasks.some((t) => t.status === 'in_progress' || t.status === 'next')) {
-      const first = tasks.filter((t) => t.status !== 'complete').sort((a, b) => a.number - b.number)[0];
+      const first = tasks.filter((t) => t.status !== 'complete').sort(byTask)[0];
       if (first) first.status = 'next';
     }
   }
-  tasks.sort((a, b) => a.number - b.number);
+  tasks.sort(byTask);
   for (const t of tasks) {
     const mention = new RegExp(`\\bTask\\s+0*${t.number}\\b`, 'i');
     t.date = t.status === 'complete' ? (commits.find((c) => mention.test(c.subject))?.date ?? null) : null;
   }
 
+  const donePhases = new Set((cfg.completedPhases ?? []).map(Number));
   const phases = [...phaseNumbers].sort((a, b) => a - b).map((n) => {
     const own = tasks.filter((t) => t.phase === n);
     return {
       number: n,
       name: phaseNames[n] ?? `Phase ${n}`,
       milestone: cfg.milestoneForPhase?.[n] ?? null,
-      status: phaseStatus(own),
+      status: donePhases.has(n) ? 'complete' : phaseStatus(own),
       tasks: own.map(({ phase, ...t }) => t),
     };
   });
@@ -446,11 +491,30 @@ async function collectProgress(source, cfg, commits) {
 
   const done = tasks.filter((t) => t.status === 'complete').length;
   const current = tasks.find((t) => t.status === 'in_progress') ?? tasks.find((t) => t.status === 'next') ?? null;
-  // The phase being worked on: the current task's phase, else the last phase with any progress.
+  // The phase being worked on: the current task's phase, else the first phase in progress, else
+  // the first one not finished (it may have no tasks written yet), else the last phase.
   const phaseNow = phases.find((p) => p.number === current?.phase)
-    ?? [...phases].reverse().find((p) => p.status !== 'planned')
-    ?? phases[0];
+    ?? phases.find((p) => p.status === 'active')
+    ?? phases.find((p) => p.status !== 'complete')
+    ?? phases.at(-1);
+  // Work has moved past earlier phases into this one, even if its tasks aren't written yet.
+  if (phaseNow?.status === 'planned' && phases.some((p) => p.status === 'complete')) phaseNow.status = 'active';
+
+  // The roadmap track: one stage per roadmap milestone when phases map onto milestones,
+  // otherwise one per phase. Each carries its own task counts, so the site can show how far
+  // into the plan the project is without pretending every phase is the same size.
+  const stage = (id, title, ph) => ({
+    id, title, status: ph?.status ?? 'planned', current: Boolean(ph) && ph === phaseNow,
+    tasksComplete: ph ? ph.tasks.filter((t) => t.status === 'complete').length : 0,
+    tasksKnown: ph?.tasks.length ?? 0,
+  });
+  const track = roadmap?.length && cfg.milestoneForPhase
+    ? roadmap.map((m) => stage(m.id, m.title, phases.find((p) => p.milestone === m.id)))
+    : phases.map((p) => stage(`Phase ${p.number}`, p.name, p));
+
   return {
+    source: [ref && 'repository', issues && 'issues'].filter(Boolean),
+    lastIssueActivity: board?.updated ?? null,
     completedThrough: registry?.completed_through ?? null,
     nextTask: registry?.next_task ?? null,
     tasksComplete: done,
@@ -465,6 +529,7 @@ async function collectProgress(source, cfg, commits) {
     },
     phasesKnown: phases.length,
     phasesComplete: phases.filter((p) => p.status === 'complete').length,
+    track,
     phases,
     decisions,
     statusTable,
@@ -491,10 +556,12 @@ async function collectProject(project) {
   let ci = null;
   let capped = false;
   const sources = {};
+  const metas = [];
 
   for (const repo of project.repos) {
     const source = makeSource(repo);
     sources[repo.name] = source;
+    metas.push(await source.meta());
     // "all": every branch except branchExclude, newest first, so new branches need no config.
     const excluded = excluder(repo.branchExclude);
     const heads = repo.branches === 'all'
@@ -532,13 +599,24 @@ async function collectProject(project) {
     .map((c) => ({ sha: c.sha.slice(0, 7), date: c.date, subject: clean(c.subject, 120), repo: c.repo }));
 
   const progress = project.progress
-    ? await collectProgress(sources[project.progress.repo], project.progress, commits)
+    ? await collectProgress(sources[project.progress.repo], project.progress, commits, project.roadmap)
     : null;
+
+  // "public" when every repository is public, "private" when none is, "mixed" otherwise.
+  // A "visibility" in the project's config overrides it (and covers --local without gh).
+  const known = metas.filter(Boolean);
+  const visibility = project.visibility ?? (known.length < metas.length ? null
+    : known.every((m) => !m.private) ? 'public'
+      : known.every((m) => m.private) ? 'private' : 'mixed');
+  // Most recent sign of work: a commit, a push to any branch, or a task issue changing.
+  const lastActivity = [commits[0]?.date, progress?.lastIssueActivity, ...known.map((m) => m.pushedAt)]
+    .filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null;
 
   const totalBytes = Object.values(languages).reduce((a, b) => a + b, 0) || 1;
   return {
     id: project.id,
     name: project.name,
+    visibility,
     tagline: project.tagline,
     summary: project.summary,
     stack: project.stack ?? [],
@@ -556,6 +634,7 @@ async function collectProject(project) {
       commitsCapped: capped,
       firstCommit: commits.at(-1)?.date ?? null,
       lastCommit: commits[0]?.date ?? null,
+      lastActivity,
     },
     activity: weeklyActivity(commits, CONFIG.activityWeeks),
     recentCommits: visible,
@@ -572,6 +651,9 @@ for (const project of CONFIG.projects) {
   console.log(`collecting ${project.name}…`);
   projects.push(await collectProject(project));
 }
+// Most recently active first, so the projects being worked on lead the page.
+const activeAt = (p) => Date.parse(p.stats.lastActivity ?? p.stats.lastCommit ?? 0) || 0;
+projects.sort((a, b) => activeAt(b) - activeAt(a));
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, `${JSON.stringify({ generatedAt: new Date().toISOString(), mode: LOCAL ? 'local' : 'github', projects }, null, 2)}\n`);
 console.log(`wrote ${OUT}`);
