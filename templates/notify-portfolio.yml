@@ -1,9 +1,10 @@
-# Optional: copy to .github/workflows/notify-portfolio.yml in a project repository
-# (NetKnight, PAIOS, PAIOS-Front-End, RootNote, praetorium, wire-legion) so every push, and every
-# change to a task issue, rebuilds the portfolio within about a minute.
-# Needs a repository secret PORTFOLIO_DISPATCH_TOKEN: a fine-grained token scoped to ONLY the
+# Copy to .github/workflows/notify-portfolio.yml in a project repository (NetKnight, PAIOS,
+# RootNote, praetorium, wire-legion) so a push, a change to a task issue, or a phase milestone
+# opening or closing rebuilds the portfolio within about a minute.
+# Uses a repository secret PORTFOLIO_DISPATCH_TOKEN: a fine-grained token scoped to ONLY the
 # shresht-y.github.io repository with "Contents: read and write" (required by repository_dispatch).
-# It sends no code or data — just the event name.
+# Until that secret exists the job does nothing and still passes. It sends no code or data, just
+# the event name.
 name: Notify portfolio
 
 on:
@@ -11,22 +12,26 @@ on:
   # Task progress lives in issues: closing, reopening or moving one changes the site.
   issues:
     types: [opened, edited, closed, reopened, deleted, labeled, unlabeled, milestoned, demilestoned]
+  # A phase counts as finished only once its milestone is closed.
+  milestone:
+    types: [created, edited, opened, closed, deleted]
 
 permissions: {}
 
 jobs:
   notify:
-    # Only issues that are (or just stopped being) tasks; a push always notifies.
+    # Only issues that are (or just stopped being) tasks; pushes and milestones always notify.
     if: >-
       github.event_name != 'issues'
       || contains(github.event.issue.labels.*.name, 'task')
       || github.event.label.name == 'task'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
+    env:
+      TOKEN: ${{ secrets.PORTFOLIO_DISPATCH_TOKEN }}
     steps:
       - name: Trigger portfolio rebuild
-        env:
-          TOKEN: ${{ secrets.PORTFOLIO_DISPATCH_TOKEN }}
+        if: env.TOKEN != ''
         run: |
           curl -fsS -X POST \
             -H "Authorization: Bearer $TOKEN" \
@@ -34,3 +39,6 @@ jobs:
             -H "X-GitHub-Api-Version: 2022-11-28" \
             https://api.github.com/repos/shresht-y/shresht-y.github.io/dispatches \
             -d '{"event_type":"project-pushed"}'
+      - name: No dispatch token yet
+        if: env.TOKEN == ''
+        run: echo "::notice::PORTFOLIO_DISPATCH_TOKEN is not set in this repository, so the portfolio was not notified."

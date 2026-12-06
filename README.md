@@ -66,15 +66,28 @@ Open http://127.0.0.1:4173/.
 
 ### Optional: instant updates on push
 
-For each project repository (this also rebuilds when a `task` issue is opened, closed, edited,
-relabelled or moved to another milestone):
+`templates/notify-portfolio.yml` rebuilds the site on a push, when a `task` issue is opened,
+closed, edited, relabelled or moved to another milestone, and when a phase milestone opens or
+closes. Where it is installed (2026-12-06):
 
-1. Create a second fine-grained token scoped to **only** `shresht-y.github.io` with
+| Repository | Branches | State |
+|---|---|---|
+| RootNote | `main`, `develop`, `phase-3` | installed |
+| praetorium | `develop` via PR #19 | waiting for merge; reaches `main` on the next release |
+| wire-legion | `develop` via PR #9 | needs the `human-approved-guardrails` label, then merge |
+| NetKnight, PAIOS | — | not installed |
+
+To turn it on, for each repository:
+
+1. Create one fine-grained token scoped to **only** `shresht-y.github.io` with
    **Contents: Read and write** (required to send `repository_dispatch`).
-2. Add it to the project repo as secret `PORTFOLIO_DISPATCH_TOKEN`.
-3. Copy `templates/notify-portfolio.yml` to `.github/workflows/notify-portfolio.yml` there.
+2. Add it to the project repo as secret `PORTFOLIO_DISPATCH_TOKEN`. Until then the workflow
+   passes with a notice and sends nothing.
+3. For a new repository, copy `templates/notify-portfolio.yml` to
+   `.github/workflows/notify-portfolio.yml`. Push events use the copy on the branch pushed to;
+   issue and milestone events use the one on the default branch.
 
-Each push then costs a few seconds of that repository's Actions minutes.
+Each run costs a few seconds of that repository's Actions minutes.
 
 ## How progress is calculated
 
