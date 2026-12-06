@@ -67,8 +67,12 @@ function phaseBar(ph) {
   if (!ph) return null;
   const label = `Phase ${ph.number} · ${ph.name}`;
   if (ph.tasksKnown) {
-    return bar(ph.tasksComplete, ph.tasksKnown, label, `${ph.tasksComplete} / ${ph.tasksKnown} tasks`,
-      'Tasks complete in the phase being worked on now, out of the tasks written for it so far');
+    // Every task closed but the phase not signed off: its final checks are still to run.
+    const closing = ph.status === 'active' && ph.tasksComplete === ph.tasksKnown;
+    return bar(ph.tasksComplete, ph.tasksKnown, label,
+      `${ph.tasksComplete} / ${ph.tasksKnown} tasks${closing ? ' · final checks' : ''}`,
+      closing ? 'Every task in this phase is done; the phase closes once its final checks pass'
+        : 'Tasks complete in the phase being worked on now, out of the tasks written for it so far');
   }
   return h('div', { class: 'progress', title: 'This phase has started but its tasks are not written yet' },
     h('div', { class: 'progress-label' }, h('span', {}, label), h('span', {}, 'tasks not written yet')),

@@ -271,13 +271,13 @@
     {
       "id": "praetorium",
       "name": "Praetorium",
-      "tagline": "An open-source knowledge hub for agent fleets: cheap, safe search and writes over a shared markdown vault, built to be served to agents over MCP.",
-      "summary": "When several AI coding agents share one knowledge base, they waste tokens reading whole notes and overwrite each other's edits. Praetorium sits on an Obsidian-compatible markdown vault and gives agents ranked search that returns the smallest useful piece (a bullet or a section) with its token cost, tiered reads, and writes that are checked against the vault's schema and never clobber each other. Plain markdown stays the source of truth, so Obsidian keeps working on the same folder. Status: early. The prae CLI works on the vault files directly, and on the phase-2-engine branch it can also talk to the praetoriumd engine over HTTP, with write leases, fair wait queues and a file watcher. Remote MCP, git sync and a UI for watching agents work come next.",
+      "tagline": "An open-source knowledge hub for agent fleets: cheap, safe search and writes over a shared markdown vault, served to agents over MCP.",
+      "summary": "When several AI coding agents share one knowledge base, they waste tokens reading whole notes and overwrite each other's edits. Praetorium sits on an Obsidian-compatible markdown vault and gives agents ranked search that returns the smallest useful piece (a bullet or a section) with its token cost, tiered reads, and writes that are checked against the vault's schema and never clobber each other. Plain markdown stays the source of truth, so Obsidian keeps working on the same folder. Status: early. The prae CLI works on the vault files directly or as a client of the praetoriumd engine over HTTP, with write leases, fair wait queues and a file watcher. The same commands are served to agents as MCP tools, and the engine can keep the vault in sync over git. The Phase 2 engine is built on the phase-2-engine branch and is finishing its acceptance checks; a UI for watching agents work comes next.",
       "stack": [
         "Python",
         "SQLite",
         "HTTP API",
-        "MCP (next)",
+        "MCP",
         "pytest",
         "uv"
       ],
@@ -287,6 +287,8 @@
         "One command set in two modes: direct on the vault files, or as a client of the praetoriumd engine over HTTP; with the engine down, reads fall back to the files and writes fail rather than going around it",
         "A persistent SQLite index with Obsidian link resolution and a full query grammar; renames rewrite every link to a note",
         "Version history records which agent changed a note, and how",
+        "Every command is also an MCP tool, over a stdio bridge and at the engine's /mcp endpoint, serving both MCP protocol eras",
+        "Opt-in git sync: the engine alone commits, pulls and pushes the vault, names each file's agents in commit trailers, and halts on a conflict until it is merged by hand",
         "The engine listens only on loopback and private-network addresses and picks up edits made in Obsidian"
       ],
       "links": [
@@ -296,7 +298,7 @@
         }
       ],
       "sourceNote": "Open source under the MIT license.",
-      "status": "Early: the CLI works on the vault files directly, and the HTTP engine is on the phase-2-engine branch. Remote MCP, git sync and the UI come next.",
+      "status": "Early: the Phase 2 engine (HTTP API, write leases, MCP tools and git sync) is built on the phase-2-engine branch and finishing its acceptance checks. The hub UI comes next.",
       "repos": [
         {
           "name": "praetorium",

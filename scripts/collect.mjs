@@ -117,6 +117,12 @@ class GitHubSource {
     }
   }
 
+  // Milestone titles and open/closed state, read with the same "Issues: read" permission.
+  async milestones() {
+    const list = await this.api(`${this.base}/milestones?state=all&per_page=100`).catch(() => null);
+    return list ? list.map((m) => ({ title: m.title, state: m.state })) : null;
+  }
+
   // Optional: needs "Actions: read" on the token; without it the site simply omits CI status.
   async ci() {
     const runs = await this.api(`${this.base}/actions/runs?per_page=1&exclude_pull_requests=true`).catch(() => null);
@@ -150,6 +156,15 @@ class LocalSource {
     try {
       const r = this.gh(['repo', 'view', this.slug, '--json', 'isPrivate,pushedAt']);
       return { private: r.isPrivate, pushedAt: r.pushedAt ?? null };
+    } catch {
+      return null;
+    }
+  }
+
+  async milestones() {
+    try {
+      return this.gh(['api', `repos/${this.slug}/milestones?state=all&per_page=100`])
+        .map((m) => ({ title: m.title, state: m.state }));
     } catch {
       return null;
     }
@@ -369,7 +384,14 @@ async function issueTasks(source, cfg) {
     });
   }
   const updated = list.map((i) => i.updated).filter(Boolean).sort().at(-1) ?? null;
-  return { tasks, updated };
+  // A phase whose milestone is still open isn't finished even when every task in it is closed:
+  // its done-when checks may still be outstanding.
+  const openPhases = new Set();
+  for (const m of (await source.milestones()) ?? []) {
+    const phase = milestoneRe.exec(m.title);
+    if (phase && m.state === 'open') openPhases.add(Number(phase[1]));
+  }
+  return { tasks, updated, openPhases };
 }
 
 // Progress comes from task files and a registry in the repository (registry/taskPattern), from
@@ -462,7 +484,9 @@ async function collectProgress(source, cfg, commits, roadmap) {
       number: n,
       name: phaseNames[n] ?? `Phase ${n}`,
       milestone: cfg.milestoneForPhase?.[n] ?? null,
-      status: donePhases.has(n) ? 'complete' : phaseStatus(own),
+      status: donePhases.has(n) ? 'complete'
+        : board?.openPhases.has(n) && own.length && phaseStatus(own) === 'complete' ? 'active'
+          : phaseStatus(own),
       tasks: own.map(({ phase, ...t }) => t),
     };
   });
@@ -523,6 +547,7 @@ async function collectProgress(source, cfg, commits, roadmap) {
     currentPhase: phaseNow && {
       number: phaseNow.number,
       name: phaseNow.name,
+      status: phaseNow.status,
       position: phases.indexOf(phaseNow) + 1,
       tasksComplete: phaseNow.tasks.filter((t) => t.status === 'complete').length,
       tasksKnown: phaseNow.tasks.length,
